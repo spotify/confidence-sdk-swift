@@ -22,7 +22,7 @@ The core Confidence SDK and OpenFeature provider run natively on watchOS. Flag f
 
 `ConfidenceDeviceInfoContextDecorator` and `ConfidenceScreenTracker` are unavailable on watchOS because they depend on UIKit. Network refreshes and event uploads use a foreground `URLSession` and remain subject to watchOS suspension and background-execution limits. For fast startup, prefer `.activateAndFetchAsync` when a cached flag snapshot is available.
 
-The generated `visitor_id` is local to each installation. Supply a stable targeting identity when iPhone and Apple Watch must receive consistent assignments.
+The generated `visitor_id` is local to each installation. Supply a stable targeting identity when iPhone and Apple Watch must receive consistent assignments. See [Visitor ID](Sources/Confidence/README.md#visitor-id) to disable or replace it.
 
 # Using Confidence with OpenFeature
 

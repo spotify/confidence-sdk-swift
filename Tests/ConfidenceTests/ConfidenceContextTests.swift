@@ -333,5 +333,15 @@ final class ConfidenceContextTests: XCTestCase {
         XCTAssertNotEqual(newVisitorId, "storage-error")
         XCTAssertNotEqual(newVisitorId, visitorId)
     }
+
+    func testWithVisitorIdDisabledDoesNotPersistId() {
+        let userDefaults = UserDefaults.standard
+        userDefaults.removeObject(forKey: "confidence.visitor_id")
+        let confidence = Confidence.Builder(clientSecret: "")
+            .withVisitorId(enabled: false)
+            .build()
+        XCTAssertNil(confidence.getContext()["visitor_id"])
+        XCTAssertNil(userDefaults.string(forKey: "confidence.visitor_id"))
+    }
 }
 // swiftlint:enable type_body_length
