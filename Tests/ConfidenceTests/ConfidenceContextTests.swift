@@ -343,5 +343,18 @@ final class ConfidenceContextTests: XCTestCase {
         XCTAssertNil(confidence.getContext()["visitor_id"])
         XCTAssertNil(userDefaults.string(forKey: "confidence.visitor_id"))
     }
+
+    func testWithVisitorIdDisabledDoesNotSendIdOnResolve() async throws {
+        let client = ClientMock()
+        let confidence = Confidence.Builder(clientSecret: "")
+            .withVisitorId(enabled: false)
+            .withContext(initialContext: ["targeting_key": ConfidenceValue(string: "user1")])
+            .withFlagResolverClient(flagResolver: client)
+            .withStorage(storage: StorageMock())
+            .build()
+        try await confidence.fetchAndActivate()
+        let resolveContext = try XCTUnwrap(client.resolveContexts.first)
+        XCTAssertEqual(resolveContext, ["targeting_key": ConfidenceValue(string: "user1")])
+    }
 }
 // swiftlint:enable type_body_length

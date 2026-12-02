@@ -7,6 +7,7 @@ class ClientMock: ConfidenceResolveClient {
     var batchApplyCount = 0
     var testMode: TestMode
     var batchItems: [FlagApply] = []
+    var resolveContexts: [ConfidenceStruct] = []
 
     enum TestMode {
         case success
@@ -18,6 +19,7 @@ class ClientMock: ConfidenceResolveClient {
     }
 
     func resolve(ctx: ConfidenceStruct) throws -> ResolvesResult {
+        resolveContexts.append(ctx)
         return ResolvesResult(resolvedValues: [], resolveToken: "")
     }
 

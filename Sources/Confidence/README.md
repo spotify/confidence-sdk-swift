@@ -91,7 +91,7 @@ let confidence = Confidence.Builder(clientSecret: "<secret>")
 
 _Note: while the generated visitor ID is enabled, it replaces any `visitor_id` passed through `withContext`._
 
-Disabling the visitor ID does not remove an ID persisted by an earlier app version. If your flags use `visitor_id` as the targeting key, make sure a value is set in the context, or those flags fall back to their defaults.
+Disabling the visitor ID does not remove an ID that was already persisted on the device, for example by an earlier launch with the default setting. To remove it, call `UserDefaults.standard.removeObject(forKey: "confidence.visitor_id")`. If your flags use `visitor_id` as the targeting key, make sure a value is set in the context, or those flags fall back to their defaults.
 
 ### Initialization strategy
 
