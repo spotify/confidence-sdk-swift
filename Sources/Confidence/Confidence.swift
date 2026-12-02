@@ -532,7 +532,7 @@ extension Confidence {
             let telemetry = Telemetry(
                 sdkId: sdkId,
                 library: .confidence,
-                libraryVersion: "1.8.0", // x-release-please-version
+                libraryVersion: "1.9.0", // x-release-please-version
                 debugLogger: debugLogger)
             let uploader = RemoteConfidenceClient(
                 options: options,
