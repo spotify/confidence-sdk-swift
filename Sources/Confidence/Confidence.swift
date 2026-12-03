@@ -19,7 +19,7 @@ public class Confidence: ConfidenceEventSender {
     private let eventSenderEngine: EventSenderEngine
     private let storage: Storage
     private let flagApplier: FlagApplier
-    private let telemetry: Telemetry
+    let telemetry: Telemetry
 
     // Synchronization and task management resources
     private var cancellables = Set<AnyCancellable>()

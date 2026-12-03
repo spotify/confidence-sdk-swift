@@ -69,6 +69,22 @@ class TelemetryTests: XCTestCase {
         XCTAssertFalse(traces.contains { $0.id == .resolveLatency })
     }
 
+    func testBuilderDisableTelemetrySkipsCollection() throws {
+        func build(disabled: Bool) -> Confidence {
+            Confidence.Builder(clientSecret: "")
+                .withStorage(storage: StorageMock())
+                .disableTelemetry(disabled)
+                .build()
+        }
+        let disabled = build(disabled: true)
+        _ = disabled.getEvaluation(key: "flag", defaultValue: false)
+        XCTAssertTrue(try decodeMonitoring(disabled.telemetry.encodedMonitoringJSON()).libraryTraces[0].traces.isEmpty)
+
+        let enabled = build(disabled: false)
+        _ = enabled.getEvaluation(key: "flag", defaultValue: false)
+        XCTAssertEqual(try decodeMonitoring(enabled.telemetry.encodedMonitoringJSON()).libraryTraces[0].traces.count, 1)
+    }
+
     func testDisabledSkipsCollection() throws {
         let telemetry = Telemetry(sdkId: "x", library: .confidence, libraryVersion: "1", disabled: true)
         telemetry.trackEvaluation(reason: .match, errorCode: nil)
