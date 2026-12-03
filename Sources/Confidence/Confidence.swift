@@ -358,6 +358,7 @@ public class Confidence: ConfidenceEventSender {
     */
     public func stop() {
         eventSenderEngine.shutdown()
+        telemetry.flush()
     }
 }
 
@@ -533,7 +534,8 @@ extension Confidence {
                 sdkId: sdkId,
                 library: .confidence,
                 libraryVersion: "1.9.0", // x-release-please-version
-                debugLogger: debugLogger)
+                debugLogger: debugLogger,
+                uploader: RemoteTelemetryUploader(options: options, debugLogger: debugLogger))
             let uploader = RemoteConfidenceClient(
                 options: options,
                 telemetry: telemetry,

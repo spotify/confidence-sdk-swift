@@ -1,4 +1,7 @@
 import Foundation
+#if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+import UIKit
+#endif
 
 class Telemetry: @unchecked Sendable {
     let sdkId: String
@@ -8,14 +11,32 @@ class Telemetry: @unchecked Sendable {
     private let debugLogger: DebugLogger?
 
     private let lock = NSLock()
-    private var pendingEvaluations: [(reason: EvaluationReason, errorCode: EvaluationErrorCode)] = []
-    private var pendingResolveTraces: [ResolveTrace] = []
+    private var pendingTraces: [(trace: TraceJSON, size: Int)] = []
+    private var bufferedBytes = 0
+    private let uploader: TelemetryUploader?
+    private let disabled: Bool
 
-    init(sdkId: String, library: Library, libraryVersion: String, debugLogger: DebugLogger? = nil) {
+    init(
+        sdkId: String,
+        library: Library,
+        libraryVersion: String,
+        debugLogger: DebugLogger? = nil,
+        uploader: TelemetryUploader? = nil,
+        disabled: Bool = false
+    ) {
         self.sdkId = sdkId
         self._library = library
         self.libraryVersion = libraryVersion
         self.debugLogger = debugLogger
+        self.uploader = uploader
+        self.disabled = disabled
+        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
+        if uploader != nil {
+            NotificationCenter.default.addObserver(
+                forName: UIApplication.willResignActiveNotification, object: nil, queue: nil
+            ) { [weak self] _ in self?.flush() }
+        }
+        #endif
     }
 
     enum Platform: Int {
@@ -46,11 +67,6 @@ class Telemetry: @unchecked Sendable {
             case .timeout: return "TIMEOUT"
             }
         }
-    }
-
-    struct ResolveTrace {
-        let durationMs: UInt64
-        let status: RequestStatus
     }
 
     enum EvaluationReason: Int, CustomStringConvertible {
@@ -105,7 +121,7 @@ class Telemetry: @unchecked Sendable {
         }
     }
 
-    static let headerName = "X-CONFIDENCE-TELEMETRY"
+    static let maxBufferBytes = 256 * 1024
 
     var library: Library {
         get { lock.withLock { _library } }
@@ -118,45 +134,69 @@ class Telemetry: @unchecked Sendable {
 
     func trackEvaluation(reason: ResolveReason, errorCode: ErrorCode?) {
         let mapped = Self.mapEvaluationReason(reason: reason, errorCode: errorCode)
-        lock.withLock {
-            pendingEvaluations.append(mapped)
-        }
+        append(TraceJSON(
+            id: TraceId.flagEvaluation.rawValue,
+            requestTrace: nil,
+            evaluationTrace: .init(reason: mapped.reason.rawValue, errorCode: mapped.errorCode.rawValue)
+        ))
     }
 
     func trackResolveLatency(durationMs: UInt64, status: RequestStatus) {
-        lock.withLock {
-            pendingResolveTraces.append(ResolveTrace(durationMs: durationMs, status: status))
+        append(TraceJSON(
+            id: TraceId.resolveLatency.rawValue,
+            requestTrace: .init(millisecondDuration: String(durationMs), status: status.rawValue),
+            evaluationTrace: nil
+        ))
+    }
+
+    /// Uploads buffered traces, if any. Fire-and-forget: failures are dropped.
+    func flush() {
+        guard let uploader else { return }
+        let monitoring: MonitoringJSON? = lock.withLock {
+            pendingTraces.isEmpty ? nil : snapshotAndClearLocked()
+        }
+        if let monitoring {
+            uploader.upload(monitoring: monitoring)
         }
     }
 
-    private struct Snapshot {
-        let evaluations: [(reason: EvaluationReason, errorCode: EvaluationErrorCode)]
-        let resolveTraces: [ResolveTrace]
-        let library: Library
+    /// Returns the JSON-encoded Monitoring, including any accumulated traces (which are then cleared).
+    func encodedMonitoringJSON() -> Data {
+        let monitoring = lock.withLock { snapshotAndClearLocked() }
+        return (try? JSONEncoder().encode(monitoring)) ?? Data()
     }
 
-    /// Returns the base64-encoded Monitoring protobuf, including any accumulated traces (which are then cleared).
-    func encodedHeaderValue() -> String {
-        let snapshot = snapshotAndClearTraces()
-        let monitoringBytes = encodeMonitoring(
-            library: snapshot.library,
-            evaluationTraces: snapshot.evaluations,
-            resolveTraces: snapshot.resolveTraces
+    private func append(_ trace: TraceJSON) {
+        guard !disabled else { return }
+        let size = ((try? JSONEncoder().encode(trace).count) ?? 0) + 1 // +1 for the array separator
+        var toUpload: MonitoringJSON?
+        lock.withLock {
+            if bufferedBytes + size > Self.maxBufferBytes {
+                if uploader != nil, !pendingTraces.isEmpty {
+                    // Flush before the trace that would cross the cap
+                    toUpload = snapshotAndClearLocked()
+                } else {
+                    while !pendingTraces.isEmpty && bufferedBytes + size > Self.maxBufferBytes {
+                        bufferedBytes -= pendingTraces.removeFirst().size
+                    }
+                }
+            }
+            pendingTraces.append((trace, size))
+            bufferedBytes += size
+        }
+        if let toUpload {
+            uploader?.upload(monitoring: toUpload)
+        }
+    }
+
+    private func snapshotAndClearLocked() -> MonitoringJSON {
+        let traces = pendingTraces.map { $0.trace }
+        pendingTraces.removeAll()
+        bufferedBytes = 0
+        return MonitoringJSON(
+            libraryTraces: [.init(library: _library.rawValue, libraryVersion: libraryVersion, traces: traces)],
+            platform: platform.rawValue
         )
-        return Data(monitoringBytes).base64EncodedString()
-    }
-
-    private func snapshotAndClearTraces() -> Snapshot {
-        lock.withLock {
-            let snapshot = Snapshot(
-                evaluations: pendingEvaluations,
-                resolveTraces: pendingResolveTraces,
-                library: _library
-            )
-            pendingEvaluations.removeAll()
-            pendingResolveTraces.removeAll()
-            return snapshot
-        }
     }
 
     // swiftlint:disable:next cyclomatic_complexity
@@ -200,151 +240,31 @@ class Telemetry: @unchecked Sendable {
     }
 }
 
-// MARK: Protobuf wire-format encoding for the Monitoring message.
-// Matches confidence/telemetry.proto without requiring a SwiftProtobuf dependency.
-extension Telemetry {
-    private func encodeMonitoring(
-        library: Library,
-        evaluationTraces: [(reason: EvaluationReason, errorCode: EvaluationErrorCode)],
-        resolveTraces: [ResolveTrace]
-    ) -> [UInt8] {
-        var bytes: [UInt8] = []
+// MARK: JSON form of the confidence.telemetry.v1 Monitoring message (proto3 JSON mapping).
+struct MonitoringJSON: Encodable {
+    let libraryTraces: [LibraryTracesJSON]
+    let platform: Int
+}
 
-        let libraryTracesPayload = encodeLibraryTraces(
-            library: library,
-            evaluationTraces: evaluationTraces,
-            resolveTraces: resolveTraces
-        )
-        bytes.append(contentsOf: fieldKey(fieldNumber: 1, wireType: .lengthDelimited))
-        bytes.append(contentsOf: encodeVarint(UInt64(libraryTracesPayload.count)))
-        bytes.append(contentsOf: libraryTracesPayload)
+struct LibraryTracesJSON: Encodable {
+    let library: Int
+    let libraryVersion: String
+    let traces: [TraceJSON]
+}
 
-        if platform.rawValue != 0 {
-            bytes.append(contentsOf: fieldKey(fieldNumber: 2, wireType: .varint))
-            bytes.append(contentsOf: encodeVarint(UInt64(platform.rawValue)))
-        }
-
-        return bytes
+struct TraceJSON: Encodable {
+    struct RequestTrace: Encodable {
+        // uint64 is encoded as a string in proto3 JSON
+        let millisecondDuration: String
+        let status: Int
     }
 
-    private func encodeLibraryTraces(
-        library: Library,
-        evaluationTraces: [(reason: EvaluationReason, errorCode: EvaluationErrorCode)],
-        resolveTraces: [ResolveTrace]
-    ) -> [UInt8] {
-        var bytes: [UInt8] = []
-
-        if library.rawValue != 0 {
-            bytes.append(contentsOf: fieldKey(fieldNumber: 1, wireType: .varint))
-            bytes.append(contentsOf: encodeVarint(UInt64(library.rawValue)))
-        }
-
-        let versionBytes = [UInt8](libraryVersion.utf8)
-        bytes.append(contentsOf: fieldKey(fieldNumber: 2, wireType: .lengthDelimited))
-        bytes.append(contentsOf: encodeVarint(UInt64(versionBytes.count)))
-        bytes.append(contentsOf: versionBytes)
-
-        // Resolve latency traces (field 3: repeated Trace)
-        for trace in resolveTraces {
-            let traceBytes = encodeResolveTrace(trace)
-            bytes.append(contentsOf: fieldKey(fieldNumber: 3, wireType: .lengthDelimited))
-            bytes.append(contentsOf: encodeVarint(UInt64(traceBytes.count)))
-            bytes.append(contentsOf: traceBytes)
-        }
-
-        // Evaluation traces (field 3: repeated Trace)
-        for eval in evaluationTraces {
-            let traceBytes = encodeEvaluationTrace(reason: eval.reason, errorCode: eval.errorCode)
-            bytes.append(contentsOf: fieldKey(fieldNumber: 3, wireType: .lengthDelimited))
-            bytes.append(contentsOf: encodeVarint(UInt64(traceBytes.count)))
-            bytes.append(contentsOf: traceBytes)
-        }
-
-        return bytes
+    struct EvaluationTrace: Encodable {
+        let reason: Int
+        let errorCode: Int
     }
 
-    // Trace { id = TRACE_ID_RESOLVE_LATENCY, request_trace = RequestTrace { ms, status } }
-    private func encodeResolveTrace(_ trace: ResolveTrace) -> [UInt8] {
-        var bytes: [UInt8] = []
-
-        // field 1: TraceId id = TRACE_ID_RESOLVE_LATENCY
-        bytes.append(contentsOf: fieldKey(fieldNumber: 1, wireType: .varint))
-        bytes.append(contentsOf: encodeVarint(UInt64(TraceId.resolveLatency.rawValue)))
-
-        // field 3: RequestTrace request_trace (oneof traceData)
-        let requestTracePayload = encodeRequestTrace(trace)
-        bytes.append(contentsOf: fieldKey(fieldNumber: 3, wireType: .lengthDelimited))
-        bytes.append(contentsOf: encodeVarint(UInt64(requestTracePayload.count)))
-        bytes.append(contentsOf: requestTracePayload)
-
-        return bytes
-    }
-
-    // RequestTrace { millisecond_duration, status }
-    private func encodeRequestTrace(_ trace: ResolveTrace) -> [UInt8] {
-        var bytes: [UInt8] = []
-
-        if trace.durationMs != 0 {
-            bytes.append(contentsOf: fieldKey(fieldNumber: 1, wireType: .varint))
-            bytes.append(contentsOf: encodeVarint(trace.durationMs))
-        }
-
-        if trace.status.rawValue != 0 {
-            bytes.append(contentsOf: fieldKey(fieldNumber: 2, wireType: .varint))
-            bytes.append(contentsOf: encodeVarint(UInt64(trace.status.rawValue)))
-        }
-
-        return bytes
-    }
-
-    // Trace { id = TRACE_ID_FLAG_EVALUATION, evaluation_trace = EvaluationTrace { reason, error_code } }
-    private func encodeEvaluationTrace(reason: EvaluationReason, errorCode: EvaluationErrorCode) -> [UInt8] {
-        var bytes: [UInt8] = []
-
-        bytes.append(contentsOf: fieldKey(fieldNumber: 1, wireType: .varint))
-        bytes.append(contentsOf: encodeVarint(UInt64(TraceId.flagEvaluation.rawValue)))
-
-        let evalPayload = encodeEvaluationTracePayload(reason: reason, errorCode: errorCode)
-        if !evalPayload.isEmpty {
-            bytes.append(contentsOf: fieldKey(fieldNumber: 5, wireType: .lengthDelimited))
-            bytes.append(contentsOf: encodeVarint(UInt64(evalPayload.count)))
-            bytes.append(contentsOf: evalPayload)
-        }
-
-        return bytes
-    }
-
-    // EvaluationTrace { reason, error_code }
-    private func encodeEvaluationTracePayload(reason: EvaluationReason, errorCode: EvaluationErrorCode) -> [UInt8] {
-        var bytes: [UInt8] = []
-        if reason.rawValue != 0 {
-            bytes.append(contentsOf: fieldKey(fieldNumber: 1, wireType: .varint))
-            bytes.append(contentsOf: encodeVarint(UInt64(reason.rawValue)))
-        }
-        if errorCode.rawValue != 0 {
-            bytes.append(contentsOf: fieldKey(fieldNumber: 2, wireType: .varint))
-            bytes.append(contentsOf: encodeVarint(UInt64(errorCode.rawValue)))
-        }
-        return bytes
-    }
-
-    private enum WireType: UInt8 {
-        case varint = 0
-        case lengthDelimited = 2
-    }
-
-    private func fieldKey(fieldNumber: UInt32, wireType: WireType) -> [UInt8] {
-        encodeVarint(UInt64(fieldNumber << 3 | UInt32(wireType.rawValue)))
-    }
-
-    private func encodeVarint(_ value: UInt64) -> [UInt8] {
-        var bytes: [UInt8] = []
-        var val = value
-        while val > 0x7F {
-            bytes.append(UInt8(val & 0x7F) | 0x80)
-            val >>= 7
-        }
-        bytes.append(UInt8(val))
-        return bytes
-    }
+    let id: Int
+    let requestTrace: RequestTrace?
+    let evaluationTrace: EvaluationTrace?
 }

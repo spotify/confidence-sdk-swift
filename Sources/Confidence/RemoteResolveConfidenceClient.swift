@@ -34,12 +34,11 @@ class RemoteConfidenceResolveClient: ConfidenceResolveClient {
             sdk: telemetry.sdk
         )
 
-        let headers = [Telemetry.headerName: telemetry.encodedHeaderValue()]
         let start = CFAbsoluteTimeGetCurrent()
         do {
             let result: HttpClientResult<ResolveFlagsResponse> =
             try await self.httpClient.post(
-                path: ":resolve", data: request, headers: headers
+                path: ":resolve", data: request
             )
             switch result {
             case .success(let successData):
