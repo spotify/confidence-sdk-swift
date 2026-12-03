@@ -419,6 +419,7 @@ extension Confidence {
         internal var timeout: Double = 10
         internal var eventFlushInterval = EventSenderEngineImpl.defaultFlushInterval
         internal var visitorIdEnabled = true
+        internal var telemetryDisabled = false
 
         // Injectable for testing
         internal var flagApplier: FlagApplier?
@@ -516,6 +517,14 @@ extension Confidence {
         }
 
         /**
+        Disable collection and upload of SDK telemetry (evaluation and resolve latency traces). Defaults to enabled.
+        */
+        public func disableTelemetry(_ disabled: Bool = true) -> Builder {
+            self.telemetryDisabled = disabled
+            return self
+        }
+
+        /**
         Build the Confidence instance.
         */
         public func build() -> Confidence {
@@ -535,7 +544,8 @@ extension Confidence {
                 library: .confidence,
                 libraryVersion: "1.9.0", // x-release-please-version
                 debugLogger: debugLogger,
-                uploader: RemoteTelemetryUploader(options: options, debugLogger: debugLogger))
+                uploader: telemetryDisabled ? nil : RemoteTelemetryUploader(options: options, debugLogger: debugLogger),
+                disabled: telemetryDisabled)
             let uploader = RemoteConfidenceClient(
                 options: options,
                 telemetry: telemetry,
