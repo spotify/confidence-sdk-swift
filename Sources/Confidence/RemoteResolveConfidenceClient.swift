@@ -53,6 +53,7 @@ class RemoteConfidenceResolveClient: ConfidenceResolveClient {
                 }
                 let elapsed = Self.elapsedMs(since: start)
                 telemetry.trackResolveLatency(durationMs: elapsed, status: .success)
+                telemetry.flush()
                 return ResolvesResult(
                     resolvedValues: resolvedValues,
                     resolveToken: response.resolveToken
@@ -65,6 +66,7 @@ class RemoteConfidenceResolveClient: ConfidenceResolveClient {
             let status: Telemetry.RequestStatus =
                 (error as? URLError)?.code == .timedOut ? .timeout : .error
             telemetry.trackResolveLatency(durationMs: elapsed, status: status)
+            telemetry.flush()
             throw error
         }
     }

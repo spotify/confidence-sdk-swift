@@ -22,17 +22,10 @@ class TelemetryTests: XCTestCase {
         try ProtoMonitoring(jsonUTF8Data: json)
     }
 
-    private final class RecordingUploader: TelemetryUploader, @unchecked Sendable {
-        private let lock = NSLock()
-        private var _uploads: [MonitoringJSON] = []
-        var uploads: [MonitoringJSON] { lock.withLock { _uploads } }
-        func upload(monitoring: MonitoringJSON) { lock.withLock { _uploads.append(monitoring) } }
-    }
-
     // MARK: - Upload buffering
 
     func testFlushUploadsAndClears() {
-        let uploader = RecordingUploader()
+        let uploader = TelemetryUploaderMock()
         let telemetry = Telemetry(sdkId: "x", library: .confidence, libraryVersion: "1", uploader: uploader)
         telemetry.flush()
         XCTAssertTrue(uploader.uploads.isEmpty, "Empty buffer must not upload")
@@ -45,7 +38,7 @@ class TelemetryTests: XCTestCase {
     }
 
     func testFlushesBeforeTraceThatCrossesCap() throws {
-        let uploader = RecordingUploader()
+        let uploader = TelemetryUploaderMock()
         let telemetry = Telemetry(sdkId: "x", library: .confidence, libraryVersion: "1", uploader: uploader)
         var tracked = 0
         while uploader.uploads.isEmpty {

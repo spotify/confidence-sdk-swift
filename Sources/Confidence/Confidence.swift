@@ -358,7 +358,6 @@ public class Confidence: ConfidenceEventSender {
     */
     public func stop() {
         eventSenderEngine.shutdown()
-        telemetry.flush()
     }
 }
 
@@ -572,7 +571,8 @@ extension Confidence {
                 uploader: uploader,
                 storage: eventStorage,
                 debugLogger: debugLogger,
-                flushInterval: eventFlushInterval
+                flushInterval: eventFlushInterval,
+                onFlush: telemetry.flush
             )
             return Confidence(
                 clientSecret: clientSecret,

@@ -197,6 +197,23 @@ final class EventSenderEngineTest: XCTestCase {
     }
 
 
+    func testFlushAndShutdownInvokeOnFlush() {
+        var flushCount = 0
+        let eventSenderEngine = EventSenderEngineImpl(
+            clientSecret: "CLIENT_SECRET",
+            uploader: uploaderMock,
+            storage: storageMock,
+            flushPolicies: [],
+            writeQueue: writeQueue,
+            debugLogger: nil
+        ) { flushCount += 1 }
+
+        eventSenderEngine.flush()
+        XCTAssertEqual(flushCount, 1)
+        eventSenderEngine.shutdown()
+        XCTAssertEqual(flushCount, 2)
+    }
+
     func testManualFlushEventIsNotStored() throws {
         let eventSenderEngine = EventSenderEngineImpl(
             clientSecret: "CLIENT_SECRET",

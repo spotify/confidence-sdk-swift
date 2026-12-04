@@ -1,7 +1,4 @@
 import Foundation
-#if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
-import UIKit
-#endif
 
 class Telemetry: @unchecked Sendable {
     let sdkId: String
@@ -30,13 +27,6 @@ class Telemetry: @unchecked Sendable {
         self.debugLogger = debugLogger
         self.uploader = uploader
         self.disabled = disabled
-        #if os(iOS) || os(tvOS) || os(visionOS) || targetEnvironment(macCatalyst)
-        if uploader != nil {
-            NotificationCenter.default.addObserver(
-                forName: UIApplication.willResignActiveNotification, object: nil, queue: nil
-            ) { [weak self] _ in self?.flush() }
-        }
-        #endif
     }
 
     enum Platform: Int {
