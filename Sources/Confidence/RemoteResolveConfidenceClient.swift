@@ -34,12 +34,11 @@ class RemoteConfidenceResolveClient: ConfidenceResolveClient {
             sdk: telemetry.sdk
         )
 
-        let headers = [Telemetry.headerName: telemetry.encodedHeaderValue()]
         let start = CFAbsoluteTimeGetCurrent()
         do {
             let result: HttpClientResult<ResolveFlagsResponse> =
             try await self.httpClient.post(
-                path: ":resolve", data: request, headers: headers
+                path: ":resolve", data: request
             )
             switch result {
             case .success(let successData):
@@ -54,6 +53,7 @@ class RemoteConfidenceResolveClient: ConfidenceResolveClient {
                 }
                 let elapsed = Self.elapsedMs(since: start)
                 telemetry.trackResolveLatency(durationMs: elapsed, status: .success)
+                telemetry.flush()
                 return ResolvesResult(
                     resolvedValues: resolvedValues,
                     resolveToken: response.resolveToken
@@ -66,6 +66,7 @@ class RemoteConfidenceResolveClient: ConfidenceResolveClient {
             let status: Telemetry.RequestStatus =
                 (error as? URLError)?.code == .timedOut ? .timeout : .error
             telemetry.trackResolveLatency(durationMs: elapsed, status: status)
+            telemetry.flush()
             throw error
         }
     }

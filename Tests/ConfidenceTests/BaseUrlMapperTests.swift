@@ -42,6 +42,10 @@ final class BaseUrlMapperTests: XCTestCase {
             BaseUrlMapper.from(options: options),
             "https://resolver.us.confidence.dev/v1/flags"
         )
+        XCTAssertEqual(
+            BaseUrlMapper.telemetryUploadUrl(options: options),
+            "https://resolver.us.confidence.dev/v1/telemetry:upload"
+        )
     }
 
     func testBuilderStoresCustomResolveBaseUrl() {

@@ -140,6 +140,10 @@
         "declaration": "public func withVisitorId(enabled: Bool) -> Builder"
       },
       {
+        "name": "disableTelemetry(_:)",
+        "declaration": "public func disableTelemetry(_ disabled: Bool = true) -> Builder"
+      },
+      {
         "name": "build()",
         "declaration": "public func build() -> Confidence"
       }
