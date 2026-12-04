@@ -16,6 +16,8 @@ final class RemoteTelemetryUploader: TelemetryUploader {
     private let session: URLSession
     private let timeout: Double
     private let debugLogger: DebugLogger?
+    // Encoding up to 256KB of JSON must not run on the caller's (possibly main) thread
+    private let queue = DispatchQueue(label: "com.confidence.telemetry.upload", qos: .utility)
 
     init(options: ConfidenceClientOptions, session: URLSession = .shared, debugLogger: DebugLogger? = nil) {
         self.url = URL(string: BaseUrlMapper.telemetryUploadUrl(options: options))
@@ -26,6 +28,10 @@ final class RemoteTelemetryUploader: TelemetryUploader {
     }
 
     func upload(monitoring: MonitoringJSON) {
+        queue.async { [self] in send(monitoring: monitoring) }
+    }
+
+    private func send(monitoring: MonitoringJSON) {
         guard let url,
             let body = try? JSONEncoder().encode(UploadRequest(clientSecret: clientSecret, monitoring: monitoring))
         else { return }
