@@ -68,6 +68,31 @@ let confidence = Confidence.Builder(clientSecret: "mysecret")
 
 The SDK appends `/v1/flags:resolve` and `/v1/flags:apply` to this URL. Event tracking is not supported by the sidecar resolver and continues to use the Confidence events endpoint selected by `withRegion`.
 
+### Visitor ID
+
+By default, the SDK generates a random `visitor_id`, persists it in `UserDefaults` under `confidence.visitor_id`, and adds it to the context. The ID is generated when `build()` is called and reused across app launches.
+
+To stop the SDK from generating, persisting, or sending a visitor ID, for example before the user has given consent to storing identifiers on the device, disable it:
+
+```swift
+let confidence = Confidence.Builder(clientSecret: "<secret>")
+    .withVisitorId(enabled: false)
+    .build()
+```
+
+To use your own identifier instead, disable the generated one and set `visitor_id` in the context:
+
+```swift
+let confidence = Confidence.Builder(clientSecret: "<secret>")
+    .withVisitorId(enabled: false)
+    .withContext(initialContext: ["visitor_id": ConfidenceValue(string: "my-visitor-id")])
+    .build()
+```
+
+_Note: while the generated visitor ID is enabled, it replaces any `visitor_id` passed through `withContext`._
+
+Disabling the visitor ID does not remove an ID that was already persisted on the device, for example by an earlier launch with the default setting. To remove it, call `UserDefaults.standard.removeObject(forKey: "confidence.visitor_id")`. If your flags use `visitor_id` as the targeting key, make sure a value is set in the context, or those flags fall back to their defaults.
+
 ### Initialization strategy
 
 After creating the Confidence instance, you can choose between different strategies to initialize the SDK:

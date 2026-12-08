@@ -136,6 +136,10 @@
         "declaration": "public func withEventFlushInterval(_ interval: TimeInterval) -> Builder"
       },
       {
+        "name": "withVisitorId(enabled:)",
+        "declaration": "public func withVisitorId(enabled: Bool) -> Builder"
+      },
+      {
         "name": "build()",
         "declaration": "public func build() -> Confidence"
       }

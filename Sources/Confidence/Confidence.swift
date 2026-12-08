@@ -411,7 +411,6 @@ extension Confidence {
         // Must be configured or configured automatically
         internal let clientSecret: String
         internal let eventStorage: EventStorage
-        internal let visitorId = VisitorUtil().getId()
         internal let loggerLevel: LoggerLevel
 
         // Can be configured
@@ -420,6 +419,7 @@ extension Confidence {
         internal var initialContext: ConfidenceStruct = [:]
         internal var timeout: Double = 10
         internal var eventFlushInterval = EventSenderEngineImpl.defaultFlushInterval
+        internal var visitorIdEnabled = true
 
         // Injectable for testing
         internal var flagApplier: FlagApplier?
@@ -507,6 +507,16 @@ extension Confidence {
         }
 
         /**
+        Enable or disable the automatically generated `visitor_id`. Defaults to enabled.
+        When disabled, the SDK neither reads nor persists a visitor ID on the device, and `visitor_id`
+        is not added to the context.
+        */
+        public func withVisitorId(enabled: Bool) -> Builder {
+            self.visitorIdEnabled = enabled
+            return self
+        }
+
+        /**
         Build the Confidence instance.
         */
         public func build() -> Confidence {
@@ -524,7 +534,7 @@ extension Confidence {
             let telemetry = Telemetry(
                 sdkId: sdkId,
                 library: .confidence,
-                libraryVersion: "1.8.0", // x-release-please-version
+                libraryVersion: "1.9.0", // x-release-please-version
                 debugLogger: debugLogger)
             let uploader = RemoteConfidenceClient(
                 options: options,
@@ -564,7 +574,7 @@ extension Confidence {
                 telemetry: telemetry,
                 context: initialContext,
                 parent: nil,
-                visitorId: visitorId,
+                visitorId: visitorIdEnabled ? VisitorUtil().getId() : nil,
                 debugLogger: debugLogger
             )
         }
