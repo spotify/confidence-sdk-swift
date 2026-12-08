@@ -65,6 +65,21 @@ jobs:
     - name: Build Demo App
       run: ConfidenceDemoApp/scripts/build.sh
 
+  # Validates the declared swift-tools-version 6.0 floor: the package must
+  # compile with the oldest toolchain consumers may use (Xcode 16.0 / Swift 6.0).
+  # macos-latest only hosts Xcode 26.x (Swift 6.2+), so this needs the macos-15 image.
+  Swift-6-Floor:
+    name: Swift 6.0 floor (macos-15 / Xcode 16.0)
+    runs-on: macOS-15
+    steps:
+    - uses: actions/checkout@f43e0e5ff2bd294095638e18286ca9a3d1956744 # v3
+    - name: Select Xcode 16.0 (Swift 6.0 toolchain floor)
+      run: sudo xcode-select -s /Applications/Xcode_16.app
+    - name: Verify toolchain
+      run: swift --version
+    - name: Build all targets with Swift 6.0
+      run: swift build --build-tests
+
   SwiftLint:
     runs-on: ubuntu-latest
     steps:
