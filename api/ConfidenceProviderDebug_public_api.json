@@ -1,0 +1,11 @@
+[
+  {
+    "className": "ProviderDebug",
+    "apiFunctions": [
+      {
+        "name": "listFlags()",
+        "declaration": "public func listFlags() throws -> FlagSnapshot"
+      }
+    ]
+  }
+]

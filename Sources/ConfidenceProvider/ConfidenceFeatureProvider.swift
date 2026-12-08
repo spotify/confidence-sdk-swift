@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+@_spi(ProviderDebug)
 import Confidence
 import OpenFeature
 import os
@@ -41,6 +42,11 @@ public class ConfidenceFeatureProvider: FeatureProvider {
         self.initializationStrategy = initializationStrategy
         self.confidence = confidence
         confidence.setTelemetryLibraryOpenFeature()
+    }
+
+    @_spi(ProviderDebug)
+    public func readFlagResolutionsForDebug() throws -> (stored: DebugFlagResolution, active: DebugFlagResolution) {
+        try confidence.readFlagResolutionsForDebug()
     }
 
     public var status: ProviderStatus {
