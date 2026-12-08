@@ -12,6 +12,7 @@ extension ConfidenceFeatureProvider {
     }
 }
 
+/// A handle for inspecting the local flag resolutions of a Confidence provider.
 public struct ProviderDebug {
     let provider: ConfidenceFeatureProvider
 
@@ -46,29 +47,41 @@ public struct ProviderDebug {
     }
 }
 
+/// A read-only view of flags in the SDK's stored and activated resolutions.
+/// This is not an inventory of flags in the Confidence control plane.
 public struct FlagSnapshot {
+    /// Flags present in either resolution, keyed by flag name rather than property path.
     public let flags: [String: FlagSnapshotEntry]
+    /// Metadata for the fetched resolution currently in storage.
     public let storedMetadata: FlagSnapshotMetadata
+    /// Metadata for the resolution currently used for evaluation.
     public let activeMetadata: FlagSnapshotMetadata
 }
 
+/// One flag's stored and activated observations, which can differ after a fetch.
 public struct FlagSnapshotEntry {
+    /// The stored observation, or `nil` if the stored resolution does not contain the flag.
     public let stored: FlagObservation?
+    /// The active observation, or `nil` if the activated resolution does not contain the flag.
     public let active: FlagObservation?
 
     /// Whether the flag is present in the activated configuration, even without a resolved value.
     public var isActive: Bool { active != nil }
 }
 
+/// A flag as returned by the resolver, before evaluation or caller defaults are applied.
 public struct FlagObservation {
-    /// The raw resolved value. Missing assignment and explicit `.null` are distinct.
+    /// The resolved value. `nil` means no value was returned; `.null` is an explicit value.
     public let value: OpenFeature.Value?
+    /// The variant reported by the resolver, if available.
     public let variant: String?
+    /// The original resolve reason, not a reason computed at evaluation time.
     public let resolveReason: String
 }
 
+/// Metadata describing one of the snapshot's source resolutions.
 public struct FlagSnapshotMetadata {
-    /// Fetch time of this source resolution, not activation time.
+    /// When the resolution was fetched, not when it was activated. `nil` if unavailable.
     public let lastFetchedAt: Date?
 }
 
