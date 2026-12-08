@@ -65,23 +65,23 @@ jobs:
     - name: Build Demo App
       run: ConfidenceDemoApp/scripts/build.sh
 
-  # Validates the declared swift-tools-version 6.1 floor: the package must compile
-  # with the oldest toolchain consumers may use (Xcode 16.3 / Swift 6.1).
-  # 6.1, not 6.0: open-feature/swift-sdk 0.6.0 uses Swift 6.1-only syntax (trailing
-  # commas) despite declaring tools 5.5, so 6.0 toolchains cannot build the dependency.
-  # macos-latest only hosts Xcode 26.x (Swift 6.2+), so this needs the macos-15 image.
+  # Validates the declared swift-tools-version 6.2 floor: the package must compile
+  # with the oldest toolchain consumers may use (Xcode 26.0.1 / Swift 6.2, Sept 2025).
+  # A 6.1 floor would also build (upstream swift-sdk forces >= 6.1), but 6.2 is the
+  # deliberate baseline so upcoming work can use 6.2-era features (defaultIsolation etc.).
+  # macos-latest hosts Xcode 26.0.1-26.6; macos-15 also carries the oldest Xcode 26.0.x.
   Swift-6-Floor:
-    name: Swift 6.1 floor (macos-15 / Xcode 16.3)
+    name: Swift 6.2 floor (macos-15 / Xcode 26.0)
     runs-on: macOS-15
     steps:
     # The EOL checkout v3 pin used by the other jobs fails to resolve on the
     # MacCloud-hosted macos-15 agents; this lane pins v4 instead.
     - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-    - name: Select Xcode 16.3 (Swift 6.1 toolchain floor)
-      run: sudo xcode-select -s /Applications/Xcode_16.3.app
+    - name: Select Xcode 26.0.1 (Swift 6.2 toolchain floor)
+      run: sudo xcode-select -s /Applications/Xcode_26.0.1.app
     - name: Verify toolchain
       run: swift --version
-    - name: Build all targets with Swift 6.1
+    - name: Build all targets with Swift 6.2
       run: swift build --build-tests
 
   SwiftLint:
