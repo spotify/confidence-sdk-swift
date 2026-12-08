@@ -72,7 +72,9 @@ jobs:
     name: Swift 6.0 floor (macos-15 / Xcode 16.0)
     runs-on: macOS-15
     steps:
-    - uses: actions/checkout@f43e0e5ff2bd294095638e18286ca9a3d1956744 # v3
+    # The EOL checkout v3 pin used by the other jobs fails to resolve on the
+    # MacCloud-hosted macos-15 agents; this lane pins v4 instead.
+    - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
     - name: Select Xcode 16.0 (Swift 6.0 toolchain floor)
       run: sudo xcode-select -s /Applications/Xcode_16.app
     - name: Verify toolchain
