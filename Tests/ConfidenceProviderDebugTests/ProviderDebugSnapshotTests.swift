@@ -10,7 +10,6 @@ final class ProviderDebugSnapshotTests: XCTestCase {
         let fixture = DebugTestFixture()
         fixture.resolver.flags = [ResolvedValue(value: .init(boolean: true), flag: "example", resolveReason: .match)]
         let debug = fixture.provider.debug()
-        let beforeFetch = Date()
 
         await fixture.confidence.asyncFetch()
 
@@ -19,19 +18,13 @@ final class ProviderDebugSnapshotTests: XCTestCase {
         XCTAssertEqual(entry.stored?.value, .boolean(true))
         XCTAssertNil(entry.active)
         XCTAssertFalse(entry.isActivated)
-        let fetchedAt = try XCTUnwrap(snapshot.storedFetchedAt)
-        XCTAssertGreaterThanOrEqual(fetchedAt, beforeFetch)
-        XCTAssertLessThanOrEqual(fetchedAt, Date())
-        XCTAssertNil(snapshot.activeFetchedAt)
     }
 
-    func testActivationCopiesStoredObservationAndFetchTime() throws {
+    func testActivationCopiesStoredObservation() throws {
         let fixture = DebugTestFixture()
-        let fetchedAt = Date(timeIntervalSince1970: 100)
-        try fixture.store(
-            [
-                ResolvedValue(variant: "first", value: .init(integer: 1), flag: "example", resolveReason: .match)
-            ], fetchedAt: fetchedAt)
+        try fixture.store([
+            ResolvedValue(variant: "first", value: .init(integer: 1), flag: "example", resolveReason: .match)
+        ])
 
         try fixture.confidence.activate()
 
@@ -42,17 +35,13 @@ final class ProviderDebugSnapshotTests: XCTestCase {
         XCTAssertEqual(entry.active?.value, .integer(1))
         XCTAssertEqual(entry.active?.variant, "first")
         XCTAssertEqual(entry.active?.resolveReason, .match)
-        XCTAssertEqual(snapshot.activeFetchedAt, fetchedAt)
-        XCTAssertEqual(snapshot.storedFetchedAt, fetchedAt)
     }
 
     func testLaterFetchKeepsStoredAndActiveObservationsSeparate() async throws {
         let fixture = DebugTestFixture()
-        let activeFetchedAt = Date(timeIntervalSince1970: 100)
-        try fixture.store(
-            [
-                ResolvedValue(variant: "first", value: .init(string: "old"), flag: "example", resolveReason: .match)
-            ], fetchedAt: activeFetchedAt)
+        try fixture.store([
+            ResolvedValue(variant: "first", value: .init(string: "old"), flag: "example", resolveReason: .match)
+        ])
         try fixture.confidence.activate()
         fixture.resolver.flags = [
             ResolvedValue(variant: "second", value: .init(string: "new"), flag: "example", resolveReason: .stale)
@@ -68,8 +57,6 @@ final class ProviderDebugSnapshotTests: XCTestCase {
         XCTAssertEqual(entry.active?.value, .string("old"))
         XCTAssertEqual(entry.active?.variant, "first")
         XCTAssertEqual(entry.active?.resolveReason, .match)
-        XCTAssertEqual(snapshot.activeFetchedAt, activeFetchedAt)
-        XCTAssertGreaterThan(try XCTUnwrap(snapshot.storedFetchedAt), activeFetchedAt)
     }
 
     func testRemovedFlagRemainsActiveUntilNextActivation() async throws {

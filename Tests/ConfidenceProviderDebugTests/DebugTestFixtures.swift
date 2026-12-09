@@ -25,8 +25,8 @@ struct DebugTestFixture {
         provider = ConfidenceFeatureProvider(confidence: confidence)
     }
 
-    func store(_ flags: [ResolvedValue], fetchedAt: Date? = nil) throws {
-        let resolution = FlagResolution(context: [:], flags: flags, resolveToken: "test", lastFetchedAt: fetchedAt)
+    func store(_ flags: [ResolvedValue]) throws {
+        let resolution = FlagResolution(context: [:], flags: flags, resolveToken: "test")
         try storage.save(data: resolution)
     }
 }

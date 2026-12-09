@@ -26,11 +26,7 @@ public struct ProviderDebug {
         let flags = Dictionary(uniqueKeysWithValues: names.map { name in
             (name, FlagSnapshotEntry(stored: stored[name], active: active[name]))
         })
-        return FlagSnapshot(
-            flags: flags,
-            storedFetchedAt: resolutions.stored.lastFetchedAt,
-            activeFetchedAt: resolutions.active.lastFetchedAt
-        )
+        return FlagSnapshot(flags: flags)
     }
 
     private func observations(in resolution: DebugFlagResolution) -> [String: FlagObservation] {
@@ -54,10 +50,6 @@ public struct ProviderDebug {
 public struct FlagSnapshot: Hashable, Sendable {
     /// Flags present in either resolution, keyed by flag name rather than property path.
     public let flags: [String: FlagSnapshotEntry]
-    /// When the stored resolution was fetched, or `nil` if unavailable.
-    public let storedFetchedAt: Date?
-    /// When the activated resolution was fetched, not when it was activated. `nil` if unavailable.
-    public let activeFetchedAt: Date?
 }
 
 /// One flag's stored and activated observations, which can differ after a fetch.

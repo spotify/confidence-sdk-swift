@@ -76,9 +76,6 @@ func describe(_ observation: FlagObservation?) -> String {
 }
 
 let snapshot = try provider.debug().listFlags()
-if let fetchedAt = snapshot.storedFetchedAt {
-    print("Stored resolution fetched at \(fetchedAt)")
-}
 
 for (name, flag) in snapshot.flags.sorted(by: { $0.key < $1.key }) {
     print("\(name) [\(flag.isActivated ? "activated" : "not activated")]")

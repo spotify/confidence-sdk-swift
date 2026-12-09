@@ -3,11 +3,9 @@ import Foundation
 @_spi(ProviderDebug)
 public struct DebugFlagResolution {
     public let flags: [DebugResolvedFlag]
-    public let lastFetchedAt: Date?
 
     init(_ resolution: FlagResolution) {
         flags = resolution.flags.map(DebugResolvedFlag.init)
-        lastFetchedAt = resolution.lastFetchedAt
     }
 }
 
