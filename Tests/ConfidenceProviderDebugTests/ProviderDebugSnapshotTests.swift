@@ -41,7 +41,7 @@ final class ProviderDebugSnapshotTests: XCTestCase {
         XCTAssertEqual(entry.stored?.value, .integer(1))
         XCTAssertEqual(entry.active?.value, .integer(1))
         XCTAssertEqual(entry.active?.variant, "first")
-        XCTAssertEqual(entry.active?.resolveReason, ResolveReason.match.rawValue)
+        XCTAssertEqual(entry.active?.resolveReason, .match)
         XCTAssertEqual(snapshot.activeFetchedAt, fetchedAt)
         XCTAssertEqual(snapshot.storedFetchedAt, fetchedAt)
     }
@@ -64,10 +64,10 @@ final class ProviderDebugSnapshotTests: XCTestCase {
         let entry = try XCTUnwrap(snapshot.flags["example"])
         XCTAssertEqual(entry.stored?.value, .string("new"))
         XCTAssertEqual(entry.stored?.variant, "second")
-        XCTAssertEqual(entry.stored?.resolveReason, ResolveReason.stale.rawValue)
+        XCTAssertEqual(entry.stored?.resolveReason, .stale)
         XCTAssertEqual(entry.active?.value, .string("old"))
         XCTAssertEqual(entry.active?.variant, "first")
-        XCTAssertEqual(entry.active?.resolveReason, ResolveReason.match.rawValue)
+        XCTAssertEqual(entry.active?.resolveReason, .match)
         XCTAssertEqual(snapshot.activeFetchedAt, activeFetchedAt)
         XCTAssertGreaterThan(try XCTUnwrap(snapshot.storedFetchedAt), activeFetchedAt)
     }
@@ -110,7 +110,7 @@ final class ProviderDebugSnapshotTests: XCTestCase {
         XCTAssertNil(active.value)
         XCTAssertFalse(active.isValueUnrepresentable)
         XCTAssertNil(active.variant)
-        XCTAssertEqual(active.resolveReason, ResolveReason.noSegmentMatch.rawValue)
+        XCTAssertEqual(active.resolveReason, .noSegmentMatch)
         XCTAssertEqual(unassigned.stored?.value, .boolean(true))
         let explicitNull = try XCTUnwrap(snapshot.flags["explicit-null"])
         XCTAssertNil(explicitNull.active)
@@ -140,7 +140,7 @@ final class ProviderDebugSnapshotTests: XCTestCase {
             XCTAssertTrue(observation.isValueUnrepresentable)
             XCTAssertNil(observation.value)
             XCTAssertEqual(observation.variant, "calendar")
-            XCTAssertEqual(observation.resolveReason, ResolveReason.match.rawValue)
+            XCTAssertEqual(observation.resolveReason, .match)
         }
         XCTAssertEqual(snapshot.flags["welcome"]?.active?.value, .boolean(true))
     }

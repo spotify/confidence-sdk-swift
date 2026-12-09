@@ -81,7 +81,7 @@ public struct FlagObservation: Hashable, @unchecked Sendable {
     /// The variant reported by the resolver, if available.
     public let variant: String?
     /// The original resolve reason, not a reason computed at evaluation time.
-    public let resolveReason: String
+    public let resolveReason: ResolveReason
 
     public func hash(into hasher: inout Hasher) {
         hasher.combine(value.map(HashableFlagValue.init))

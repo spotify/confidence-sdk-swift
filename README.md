@@ -72,7 +72,7 @@ func describe(_ observation: FlagObservation?) -> String {
     let fallback = observation.isValueUnrepresentable ? "unrepresentable" : "no resolved value"
     let value = observation.value.map(String.init(describing:)) ?? fallback
     let variant = observation.variant ?? "none"
-    return "\(value) (variant: \(variant), reason: \(observation.resolveReason))"
+    return "\(value) (variant: \(variant), reason: \(observation.resolveReason.rawValue))"
 }
 
 let snapshot = try provider.debug().listFlags()
