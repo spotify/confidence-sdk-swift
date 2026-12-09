@@ -69,18 +69,19 @@ import ConfidenceProviderDebug
 
 func describe(_ observation: FlagObservation?) -> String {
     guard let observation = observation else { return "not present" }
-    let value = observation.value.map(String.init(describing:)) ?? "no resolved value"
+    let fallback = observation.isValueUnrepresentable ? "unrepresentable" : "no resolved value"
+    let value = observation.value.map(String.init(describing:)) ?? fallback
     let variant = observation.variant ?? "none"
     return "\(value) (variant: \(variant), reason: \(observation.resolveReason))"
 }
 
 let snapshot = try provider.debug().listFlags()
-if let fetchedAt = snapshot.storedMetadata.lastFetchedAt {
+if let fetchedAt = snapshot.storedFetchedAt {
     print("Stored resolution fetched at \(fetchedAt)")
 }
 
 for (name, flag) in snapshot.flags.sorted(by: { $0.key < $1.key }) {
-    print("\(name) [\(flag.isActive ? "active" : "not active")]")
+    print("\(name) [\(flag.isActivated ? "activated" : "not activated")]")
     print("  Stored: \(describe(flag.stored))")
     print("  Active: \(describe(flag.active))")
 }

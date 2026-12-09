@@ -37,8 +37,8 @@ final class ProviderDebugReadTests: XCTestCase {
         let debug = fixture.provider.debug()
         let initial = try debug.listFlags()
         XCTAssertTrue(initial.flags.isEmpty)
-        XCTAssertNil(initial.storedMetadata.lastFetchedAt)
-        XCTAssertNil(initial.activeMetadata.lastFetchedAt)
+        XCTAssertNil(initial.storedFetchedAt)
+        XCTAssertNil(initial.activeFetchedAt)
         let fetchedAt = Date(timeIntervalSince1970: 100)
         try fixture.store(
             [
@@ -50,8 +50,8 @@ final class ProviderDebugReadTests: XCTestCase {
         let snapshot = try debug.listFlags()
         XCTAssertNil(snapshot.flags["example"]?.stored)
         XCTAssertEqual(snapshot.flags["example"]?.active?.value, .boolean(true))
-        XCTAssertNil(snapshot.storedMetadata.lastFetchedAt)
-        XCTAssertEqual(snapshot.activeMetadata.lastFetchedAt, fetchedAt)
+        XCTAssertNil(snapshot.storedFetchedAt)
+        XCTAssertEqual(snapshot.activeFetchedAt, fetchedAt)
     }
 
     func testLegacyResolutionHasFlagsWithoutFetchTimestamp() throws {
@@ -62,26 +62,26 @@ final class ProviderDebugReadTests: XCTestCase {
         let snapshot = try fixture.provider.debug().listFlags()
         XCTAssertEqual(snapshot.flags["example"]?.stored?.value, .boolean(true))
         XCTAssertEqual(snapshot.flags["example"]?.active?.value, .boolean(true))
-        XCTAssertNil(snapshot.storedMetadata.lastFetchedAt)
-        XCTAssertNil(snapshot.activeMetadata.lastFetchedAt)
+        XCTAssertNil(snapshot.storedFetchedAt)
+        XCTAssertNil(snapshot.activeFetchedAt)
     }
 
-    func testSuccessfulEmptyFetchRetainsMetadataBeforeAndAfterActivation() async throws {
+    func testSuccessfulEmptyFetchRetainsTimestampBeforeAndAfterActivation() async throws {
         let fixture = DebugTestFixture()
         let debug = fixture.provider.debug()
         await fixture.confidence.asyncFetch()
 
         let storedOnly = try debug.listFlags()
         XCTAssertTrue(storedOnly.flags.isEmpty)
-        let fetchedAt = try XCTUnwrap(storedOnly.storedMetadata.lastFetchedAt)
-        XCTAssertNil(storedOnly.activeMetadata.lastFetchedAt)
+        let fetchedAt = try XCTUnwrap(storedOnly.storedFetchedAt)
+        XCTAssertNil(storedOnly.activeFetchedAt)
 
         try fixture.confidence.activate()
 
         let activated = try debug.listFlags()
         XCTAssertTrue(activated.flags.isEmpty)
-        XCTAssertEqual(activated.storedMetadata.lastFetchedAt, fetchedAt)
-        XCTAssertEqual(activated.activeMetadata.lastFetchedAt, fetchedAt)
+        XCTAssertEqual(activated.storedFetchedAt, fetchedAt)
+        XCTAssertEqual(activated.activeFetchedAt, fetchedAt)
     }
 
     func testStorageReadErrorPropagates() {
@@ -141,7 +141,7 @@ final class ProviderDebugReadTests: XCTestCase {
                 for name in flagNames {
                     XCTAssertEqual(snapshot.flags[name]?.active?.value, .integer(2))
                 }
-                XCTAssertEqual(snapshot.activeMetadata.lastFetchedAt, newFetchedAt)
+                XCTAssertEqual(snapshot.activeFetchedAt, newFetchedAt)
             } catch {
                 XCTFail("Inspection failed: \(error)")
             }

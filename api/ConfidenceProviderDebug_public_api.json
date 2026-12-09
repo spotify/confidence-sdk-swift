@@ -7,5 +7,14 @@
         "declaration": "public func listFlags() throws -> FlagSnapshot"
       }
     ]
+  },
+  {
+    "className": "FlagObservation",
+    "apiFunctions": [
+      {
+        "name": "hash(into:)",
+        "declaration": "public func hash(into hasher: inout Hasher)"
+      }
+    ]
   }
 ]

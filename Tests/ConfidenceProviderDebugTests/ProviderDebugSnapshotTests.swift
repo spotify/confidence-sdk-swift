@@ -18,11 +18,11 @@ final class ProviderDebugSnapshotTests: XCTestCase {
         let entry = try XCTUnwrap(snapshot.flags["example"])
         XCTAssertEqual(entry.stored?.value, .boolean(true))
         XCTAssertNil(entry.active)
-        XCTAssertFalse(entry.isActive)
-        let fetchedAt = try XCTUnwrap(snapshot.storedMetadata.lastFetchedAt)
+        XCTAssertFalse(entry.isActivated)
+        let fetchedAt = try XCTUnwrap(snapshot.storedFetchedAt)
         XCTAssertGreaterThanOrEqual(fetchedAt, beforeFetch)
         XCTAssertLessThanOrEqual(fetchedAt, Date())
-        XCTAssertNil(snapshot.activeMetadata.lastFetchedAt)
+        XCTAssertNil(snapshot.activeFetchedAt)
     }
 
     func testActivationCopiesStoredObservationAndFetchTime() throws {
@@ -37,13 +37,13 @@ final class ProviderDebugSnapshotTests: XCTestCase {
 
         let snapshot = try fixture.provider.debug().listFlags()
         let entry = try XCTUnwrap(snapshot.flags["example"])
-        XCTAssertTrue(entry.isActive)
+        XCTAssertTrue(entry.isActivated)
         XCTAssertEqual(entry.stored?.value, .integer(1))
         XCTAssertEqual(entry.active?.value, .integer(1))
         XCTAssertEqual(entry.active?.variant, "first")
         XCTAssertEqual(entry.active?.resolveReason, ResolveReason.match.rawValue)
-        XCTAssertEqual(snapshot.activeMetadata.lastFetchedAt, fetchedAt)
-        XCTAssertEqual(snapshot.storedMetadata.lastFetchedAt, fetchedAt)
+        XCTAssertEqual(snapshot.activeFetchedAt, fetchedAt)
+        XCTAssertEqual(snapshot.storedFetchedAt, fetchedAt)
     }
 
     func testLaterFetchKeepsStoredAndActiveObservationsSeparate() async throws {
@@ -68,8 +68,8 @@ final class ProviderDebugSnapshotTests: XCTestCase {
         XCTAssertEqual(entry.active?.value, .string("old"))
         XCTAssertEqual(entry.active?.variant, "first")
         XCTAssertEqual(entry.active?.resolveReason, ResolveReason.match.rawValue)
-        XCTAssertEqual(snapshot.activeMetadata.lastFetchedAt, activeFetchedAt)
-        XCTAssertGreaterThan(try XCTUnwrap(snapshot.storedMetadata.lastFetchedAt), activeFetchedAt)
+        XCTAssertEqual(snapshot.activeFetchedAt, activeFetchedAt)
+        XCTAssertGreaterThan(try XCTUnwrap(snapshot.storedFetchedAt), activeFetchedAt)
     }
 
     func testRemovedFlagRemainsActiveUntilNextActivation() async throws {
@@ -85,7 +85,7 @@ final class ProviderDebugSnapshotTests: XCTestCase {
         let removed = try XCTUnwrap(snapshot.flags["removed"])
         XCTAssertNil(removed.stored)
         XCTAssertEqual(removed.active?.value, .boolean(true))
-        XCTAssertTrue(removed.isActive)
+        XCTAssertTrue(removed.isActivated)
 
         try fixture.confidence.activate()
 
@@ -105,15 +105,44 @@ final class ProviderDebugSnapshotTests: XCTestCase {
 
         let snapshot = try fixture.provider.debug().listFlags()
         let unassigned = try XCTUnwrap(snapshot.flags["unassigned"])
-        XCTAssertTrue(unassigned.isActive)
+        XCTAssertTrue(unassigned.isActivated)
         let active = try XCTUnwrap(unassigned.active)
         XCTAssertNil(active.value)
+        XCTAssertFalse(active.isValueUnrepresentable)
         XCTAssertNil(active.variant)
         XCTAssertEqual(active.resolveReason, ResolveReason.noSegmentMatch.rawValue)
         XCTAssertEqual(unassigned.stored?.value, .boolean(true))
         let explicitNull = try XCTUnwrap(snapshot.flags["explicit-null"])
         XCTAssertNil(explicitNull.active)
         XCTAssertEqual(explicitNull.stored?.value, OpenFeature.Value.null)
+        XCTAssertEqual(explicitNull.stored?.isValueUnrepresentable, false)
+    }
+
+    func testUnrepresentableNestedValuePreservesFlagAndOtherObservations() throws {
+        let fixture = DebugTestFixture()
+        let date = ConfidenceValue(date: DateComponents(year: 2026, month: 12, day: 9))
+        try fixture.store([
+            ResolvedValue(
+                variant: "calendar",
+                value: .init(structure: ["day": date]),
+                flag: "schedule",
+                resolveReason: .match
+            ),
+            ResolvedValue(value: .init(boolean: true), flag: "welcome", resolveReason: .match),
+        ])
+        try fixture.confidence.activate()
+
+        let snapshot = try fixture.provider.debug().listFlags()
+        let schedule = try XCTUnwrap(snapshot.flags["schedule"])
+        XCTAssertTrue(schedule.isActivated)
+        for observation in [schedule.stored, schedule.active] {
+            let observation = try XCTUnwrap(observation)
+            XCTAssertTrue(observation.isValueUnrepresentable)
+            XCTAssertNil(observation.value)
+            XCTAssertEqual(observation.variant, "calendar")
+            XCTAssertEqual(observation.resolveReason, ResolveReason.match.rawValue)
+        }
+        XCTAssertEqual(snapshot.flags["welcome"]?.active?.value, .boolean(true))
     }
 
     func testNestedValuesPreserveTypesAndUnflattenedFlagNames() throws {
@@ -145,6 +174,34 @@ final class ProviderDebugSnapshotTests: XCTestCase {
                     .date(timestamp), .null,
                 ])
             ]))
+    }
+
+    func testSnapshotsWithReorderedNestedDictionaryKeysAreEqualAndHashIdentically() throws {
+        let fixture = DebugTestFixture()
+        let debug = fixture.provider.debug()
+        func snapshot(_ fields: [(String, ConfidenceValue)]) throws -> FlagSnapshot {
+            let nested = Dictionary(uniqueKeysWithValues: fields)
+            try fixture.store([
+                ResolvedValue(
+                    value: .init(structure: ["nested": .init(structure: nested)]),
+                    flag: "example",
+                    resolveReason: .match
+                )
+            ])
+            return try debug.listFlags()
+        }
+
+        let fields: [(String, ConfidenceValue)] = [
+            ("enabled", .init(boolean: true)),
+            ("label", .init(string: "sample")),
+        ]
+        let first = try snapshot(fields)
+        let second = try snapshot(fields.reversed())
+
+        func requireSendable<T: Sendable>(_: T) {}
+        requireSendable(first)
+        XCTAssertEqual(first, second)
+        XCTAssertEqual(first.hashValue, second.hashValue)
     }
 
     func testSnapshotsStayDetachedWhenLocalStateChanges() throws {
