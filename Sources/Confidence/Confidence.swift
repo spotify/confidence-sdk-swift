@@ -116,6 +116,14 @@ public class Confidence: ConfidenceEventSender {
         try storage.save(data: resolution)
     }
 
+    @_spi(ProviderDebug)
+    public func readFlagResolutionsForDebug() throws -> (stored: DebugFlagResolution, active: DebugFlagResolution) {
+        let resolutions = try cacheQueue.sync {
+            (try storage.load(defaultValue: FlagResolution.EMPTY), cache)
+        }
+        return (DebugFlagResolution(resolutions.0), DebugFlagResolution(resolutions.1))
+    }
+
     /**
     Returns true if any flag is found in storage.
     */

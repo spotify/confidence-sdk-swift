@@ -10,6 +10,13 @@ def extract_public_api(api_json_path, output_json_path):
 
     def traverse(item, current_context=None):
         if isinstance(item, dict):
+            # SourceKitten reports SPI declarations as public, but ordinary imports cannot access them.
+            if any(
+                attribute.get('key.attribute') == 'source.decl.attribute._spi'
+                for attribute in item.get('key.attributes', [])
+            ):
+                return
+
             # Update context if the item is a public class, struct, or enum
             if 'key.kind' in item and item['key.kind'] in {'source.lang.swift.decl.class', 'source.lang.swift.decl.struct', 'source.lang.swift.decl.enum'}:
                 if item.get('key.accessibility') == 'source.lang.swift.accessibility.public':

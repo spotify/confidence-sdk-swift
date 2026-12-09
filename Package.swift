@@ -16,7 +16,10 @@ let package = Package(
             targets: ["ConfidenceProvider"]),
         .library(
             name: "Confidence",
-            targets: ["Confidence"])
+            targets: ["Confidence"]),
+        .library(
+            name: "ConfidenceProviderDebug",
+            targets: ["ConfidenceProviderDebug"])
     ],
     dependencies: [
         .package(url: "https://github.com/open-feature/swift-sdk.git", .exact("0.6.0")),
@@ -36,6 +39,21 @@ let package = Package(
             ],
             plugins: []
         ),
+        .target(
+            name: "ConfidenceProviderDebug",
+            dependencies: [
+                "Confidence",
+                "ConfidenceProvider",
+                .product(name: "OpenFeature", package: "swift-sdk"),
+            ]),
+        .testTarget(
+            name: "ConfidenceProviderDebugTests",
+            dependencies: [
+                "Confidence",
+                "ConfidenceProvider",
+                "ConfidenceProviderDebug",
+                .product(name: "OpenFeature", package: "swift-sdk"),
+            ]),
         .testTarget(
             name: "ConfidenceProviderTests",
             dependencies: [
