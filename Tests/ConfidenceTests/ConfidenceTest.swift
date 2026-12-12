@@ -1461,7 +1461,7 @@ private final class EventSenderEngineSpy: EventSenderEngine {
 final class DispatchQueueFake: DispatchQueueType {
     var count = 0
 
-    func async(execute work: @escaping @convention(block) () -> Void) {
+    func async(execute work: @escaping @Sendable @convention(block) () -> Void) {
         count += 1
         work()
     }

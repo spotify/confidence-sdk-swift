@@ -42,11 +42,11 @@ extension [ResolvedValue] {
 
 /// Used for testing
 public protocol DispatchQueueType {
-    func async(execute work: @escaping @convention(block) () -> Void)
+    func async(execute work: @escaping @Sendable @convention(block) () -> Void)
 }
 
 extension DispatchQueue: DispatchQueueType {
-    public func async(execute work: @escaping @convention(block) () -> Void) {
+    public func async(execute work: @escaping @Sendable @convention(block) () -> Void) {
         async(group: nil, qos: .unspecified, flags: [], execute: work)
     }
 }
