@@ -15,7 +15,7 @@ final class ProviderDebugReadTests: XCTestCase {
         let subscription = fixture.provider.observe().sink { _ in unexpectedSideEffect.fulfill() }
         defer { subscription.cancel() }
         let statusBefore = fixture.provider.status
-        let telemetryBefore = fixture.telemetry.encodedMonitoringJSON()
+        _ = fixture.telemetry.encodedMonitoringJSON() // drain traces recorded during setup
         let loadsBefore = fixture.storage.loadCount
         let savesBefore = fixture.storage.saveCount
 
@@ -28,7 +28,7 @@ final class ProviderDebugReadTests: XCTestCase {
         XCTAssertEqual(fixture.resolver.resolveCount, 0)
         XCTAssertEqual(fixture.provider.status, statusBefore)
         wait(for: [unexpectedSideEffect], timeout: 0.1)
-        XCTAssertEqual(fixture.telemetry.encodedMonitoringJSON(), telemetryBefore)
+        XCTAssertEqual(try traceCount(fixture.telemetry.encodedMonitoringJSON()), 0)
         XCTAssertEqual(try fixture.provider.debug().listFlags().flags["example"]?.active?.value, .integer(1))
     }
 
@@ -110,6 +110,12 @@ final class ProviderDebugReadTests: XCTestCase {
         resumeActivation.signal()
         wait(for: [activated, inspected], timeout: 5)
     }
+}
+
+private func traceCount(_ monitoringJSON: Data) throws -> Int {
+    let monitoring = try XCTUnwrap(JSONSerialization.jsonObject(with: monitoringJSON) as? [String: Any])
+    let libraryTraces = try XCTUnwrap(monitoring["libraryTraces"] as? [[String: Any]])
+    return libraryTraces.reduce(0) { $0 + (($1["traces"] as? [Any])?.count ?? 0) }
 }
 
 private enum StorageReadError: Error {
