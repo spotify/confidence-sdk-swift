@@ -7,7 +7,13 @@ import XCTest
 struct DebugTestFixture {
     let storage = DebugTestStorage()
     let resolver = DebugTestResolver()
-    let telemetry = Telemetry(sdkId: "test", library: .confidence, libraryVersion: "1.0.0")
+    // Uploader must be non-nil, otherwise telemetry is disabled and "no traces" assertions prove nothing
+    let telemetry = Telemetry(
+        sdkId: "test",
+        library: .confidence,
+        libraryVersion: "1.0.0",
+        uploader: DebugTelemetryUploader()
+    )
     let confidence: Confidence
     let provider: ConfidenceFeatureProvider
 
@@ -110,4 +116,8 @@ private struct DebugTestEventSender: EventSenderEngine {
     func shutdown() {}
 
     func flush() {}
+}
+
+final class DebugTelemetryUploader: TelemetryUploader {
+    func upload(monitoring: MonitoringJSON) {}
 }

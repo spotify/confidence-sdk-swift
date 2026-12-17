@@ -44,6 +44,20 @@ class RemoteResolveConfidenceClientTest: XCTestCase {
         XCTAssertEqual(resolvedFlag2.variant, sortedResultValues[1].variant)
     }
 
+    func testResolveFlushesTelemetry() async throws {
+        let uploader = TelemetryUploaderMock()
+        let client = RemoteConfidenceResolveClient(
+            options: .init(credentials: .clientSecret(secret: "test"), timeoutIntervalForRequest: 10),
+            session: MockedResolveClientURLProtocol.mockedSession(flags: flags),
+            telemetry: Telemetry(sdkId: "", library: .confidence, libraryVersion: "", uploader: uploader)
+        )
+
+        _ = try await client.resolve(ctx: ["targeting_key": ConfidenceValue(string: "user1")])
+
+        XCTAssertEqual(uploader.uploads.count, 1)
+        XCTAssertEqual(uploader.uploads[0].libraryTraces[0].traces.first?.id, Telemetry.TraceId.resolveLatency.rawValue)
+    }
+
     func testResolveUsesCustomResolveBaseUrl() async throws {
         let session = MockedResolveClientURLProtocol.mockedSession(flags: flags)
         let client = RemoteConfidenceResolveClient(

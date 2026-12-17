@@ -125,8 +125,7 @@ final class FlagApplierWithRetries: FlagApplier {
             sdk: telemetry.sdk
         )
 
-        let headers = [Telemetry.headerName: telemetry.encodedHeaderValue()]
-        let result = await performRequest(request: request, headers: headers)
+        let result = await performRequest(request: request)
         switch result {
         case .success:
             return true
@@ -137,11 +136,10 @@ final class FlagApplierWithRetries: FlagApplier {
     }
 
     private func performRequest(
-        request: ApplyFlagsRequest,
-        headers: [String: String]
+        request: ApplyFlagsRequest
     ) async -> ApplyFlagResult {
         do {
-            return try await httpClient.post(path: ":apply", data: request, headers: headers)
+            return try await httpClient.post(path: ":apply", data: request)
         } catch {
             return .failure(handleError(error: error))
         }

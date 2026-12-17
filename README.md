@@ -103,7 +103,7 @@ let confidence = Confidence.Builder(clientSecret: "mysecret")
     .build()
 ```
 
-The SDK appends `/v1/flags:resolve` and `/v1/flags:apply` to this URL. Event tracking is not supported by the sidecar resolver and continues to use the Confidence events endpoint selected by `withRegion`.
+The SDK appends `/v1/flags:resolve` and `/v1/flags:apply` to this URL, and uploads SDK telemetry to `/v1/telemetry:upload` on it. A proxy must forward that path too, or telemetry is silently dropped; call `disableTelemetry()` on the builder if it can't. Event tracking is not supported by the sidecar resolver and continues to use the Confidence events endpoint selected by `withRegion`.
 
 The evaluation context is the way for the client to specify contextual data that Confidence uses to evaluate rules defined on the flag.
 

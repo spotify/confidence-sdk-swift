@@ -36,13 +36,15 @@ final class EventSenderEngineImpl: EventSenderEngine {
     private var flushIntervalTimer: DispatchSourceTimer?
     private let shutdownLock = NSLock()
     private var isShutdown = false
+    private let onFlush: (() -> Void)?
 
     convenience init(
         clientSecret: String,
         uploader: ConfidenceClient,
         storage: EventStorage,
         debugLogger: DebugLogger?,
-        flushInterval: TimeInterval = EventSenderEngineImpl.defaultFlushInterval
+        flushInterval: TimeInterval = EventSenderEngineImpl.defaultFlushInterval,
+        onFlush: (() -> Void)? = nil
     ) {
         self.init(
             clientSecret: clientSecret,
@@ -51,7 +53,8 @@ final class EventSenderEngineImpl: EventSenderEngine {
             flushPolicies: [SizeFlushPolicy(batchSize: 10)],
             writeQueue: DispatchQueue(label: "ConfidenceWriteQueue"),
             debugLogger: debugLogger,
-            flushInterval: flushInterval
+            flushInterval: flushInterval,
+            onFlush: onFlush
         )
     }
 
@@ -63,8 +66,10 @@ final class EventSenderEngineImpl: EventSenderEngine {
         writeQueue: DispatchQueue,
         debugLogger: DebugLogger?,
         flushInterval: TimeInterval = EventSenderEngineImpl.defaultFlushInterval,
-        shutdownTimeout: TimeInterval = EventSenderEngineImpl.defaultShutdownTimeout
+        shutdownTimeout: TimeInterval = EventSenderEngineImpl.defaultShutdownTimeout,
+        onFlush: (() -> Void)? = nil
     ) {
+        self.onFlush = onFlush
         self.uploader = uploader
         self.clientSecret = clientSecret
         self.storage = storage
@@ -194,6 +199,7 @@ final class EventSenderEngineImpl: EventSenderEngine {
 
     func flush() {
         writeReqChannel.send(manualFlushEvent)
+        onFlush?()
         debugLogger?.logEvent(action: "Event flushed", event: nil)
     }
 
