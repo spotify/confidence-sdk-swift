@@ -34,7 +34,7 @@ We suggest that you use Confidence together with the [OpenFeature SDK](https://g
 <!---x-release-please-start-version-->
 In the dependencies section of Package.swift add:
 ```swift
-.package(url: "git@github.com:spotify/confidence-sdk-swift.git", from: "1.9.0")
+.package(url: "git@github.com:spotify/confidence-sdk-swift.git", from: "1.10.0")
 ```
 <!---x-release-please-end-->
 
@@ -58,6 +58,40 @@ let provider = ConfidenceFeatureProvider(confidence: confidence)
 let ctx = ImmutableContext(targetingKey: "myTargetingKey", structure: ImmutableStructure())
 OpenFeatureAPI.shared.setProvider(provider: provider, initialContext: ctx)
 ```
+
+### Inspecting flags in a development build
+
+Add the optional `.product(name: "ConfidenceProviderDebug", package: "confidence-sdk-swift")`
+dependency to the target that needs flag inspection:
+
+```swift
+import ConfidenceProviderDebug
+
+func describe(_ observation: FlagObservation?) -> String {
+    guard let observation = observation else { return "not present" }
+    let fallback = observation.isValueUnrepresentable ? "unrepresentable" : "no resolved value"
+    let value = observation.value.map(String.init(describing:)) ?? fallback
+    let variant = observation.variant ?? "none"
+    return "\(value) (variant: \(variant), reason: \(observation.resolveReason.rawValue))"
+}
+
+let snapshot = try provider.debug().listFlags()
+
+for (name, flag) in snapshot.flags.sorted(by: { $0.key < $1.key }) {
+    print("\(name) [\(flag.isActivated ? "activated" : "not activated")]")
+    print("  Stored: \(describe(flag.stored))")
+    print("  Active: \(describe(flag.active))")
+}
+```
+
+The snapshot lists only flags returned to this SDK instance by a fetch and present in its
+stored or activated resolution. It does not list which flags exist in the Confidence control plane.
+A fetch can update `stored` before `active` changes. Both observations expose raw resolved values,
+not schemas or evaluated results. Inspection does not fetch, activate, evaluate, or record exposure.
+Storage read failures are thrown to the caller.
+
+Omit the debug product dependency from production targets. Guarding the import or call with
+`#if DEBUG` does not remove the dependency from a Release build.
 
 ### Using a self-hosted local resolver sdk or sidecar resolver
 

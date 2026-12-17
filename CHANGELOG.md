@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.0](https://github.com/spotify/confidence-sdk-swift/compare/1.9.0...1.10.0) (2026-12-09)
+
+
+### ✨ New Features
+
+* add optional provider flag inspection ([#281](https://github.com/spotify/confidence-sdk-swift/issues/281)) ([e473ebb](https://github.com/spotify/confidence-sdk-swift/commit/e473ebbde692cdf4a788fd3089cb153331b96879))
+
 ## [1.9.0](https://github.com/spotify/confidence-sdk-swift/compare/1.8.0...1.9.0) (2026-12-02)
 
 

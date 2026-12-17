@@ -116,6 +116,14 @@ public class Confidence: ConfidenceEventSender {
         try storage.save(data: resolution)
     }
 
+    @_spi(ProviderDebug)
+    public func readFlagResolutionsForDebug() throws -> (stored: DebugFlagResolution, active: DebugFlagResolution) {
+        let resolutions = try cacheQueue.sync {
+            (try storage.load(defaultValue: FlagResolution.EMPTY), cache)
+        }
+        return (DebugFlagResolution(resolutions.0), DebugFlagResolution(resolutions.1))
+    }
+
     /**
     Returns true if any flag is found in storage.
     */
@@ -541,7 +549,7 @@ extension Confidence {
             let telemetry = Telemetry(
                 sdkId: sdkId,
                 library: .confidence,
-                libraryVersion: "1.9.0", // x-release-please-version
+                libraryVersion: "1.10.0", // x-release-please-version
                 debugLogger: debugLogger,
                 uploader: telemetryDisabled ? nil : RemoteTelemetryUploader(options: options, debugLogger: debugLogger),
                 disabled: telemetryDisabled)
