@@ -15,7 +15,12 @@ private typealias ProtoEvaluationTrace = Confidence_Telemetry_V1_LibraryTraces.T
 // swiftlint:disable:next type_body_length
 class TelemetryTests: XCTestCase {
     private func makeTelemetry(version: String = "1.0.0") -> Telemetry {
-        Telemetry(sdkId: "SDK_ID_SWIFT_CONFIDENCE", library: .confidence, libraryVersion: version)
+        Telemetry(
+            sdkId: "SDK_ID_SWIFT_CONFIDENCE",
+            library: .confidence,
+            libraryVersion: version,
+            uploader: TelemetryUploaderMock()
+        )
     }
 
     private func decodeMonitoring(_ json: Data) throws -> ProtoMonitoring {
@@ -50,16 +55,14 @@ class TelemetryTests: XCTestCase {
         XCTAssertEqual(uploader.uploads[0].libraryTraces[0].traces.count, tracked - 1)
     }
 
-    func testDropsOldestWithoutUploader() throws {
-        let telemetry = makeTelemetry()
-        telemetry.trackResolveLatency(durationMs: 1, status: .success)
-        for _ in 0..<20_000 {
-            telemetry.trackEvaluation(reason: .match, errorCode: nil)
+    func testJsonSizeMatchesEncoder() throws {
+        let traces = [
+            TraceJSON(id: 3, requestTrace: nil, evaluationTrace: .init(reason: 8, errorCode: 4)),
+            TraceJSON(id: 1, requestTrace: .init(millisecondDuration: "1234567", status: 3), evaluationTrace: nil),
+        ]
+        for trace in traces {
+            XCTAssertEqual(trace.jsonSize, try JSONEncoder().encode(trace).count)
         }
-        let json = telemetry.encodedMonitoringJSON()
-        XCTAssertLessThanOrEqual(json.count, Telemetry.maxBufferBytes + 256)
-        let traces = try decodeMonitoring(json).libraryTraces[0].traces
-        XCTAssertFalse(traces.contains { $0.id == .resolveLatency })
     }
 
     func testBuilderDisableTelemetrySkipsCollection() throws {
@@ -78,8 +81,8 @@ class TelemetryTests: XCTestCase {
         XCTAssertEqual(try decodeMonitoring(enabled.telemetry.encodedMonitoringJSON()).libraryTraces[0].traces.count, 1)
     }
 
-    func testDisabledSkipsCollection() throws {
-        let telemetry = Telemetry(sdkId: "x", library: .confidence, libraryVersion: "1", disabled: true)
+    func testNilUploaderSkipsCollection() throws {
+        let telemetry = Telemetry(sdkId: "x", library: .confidence, libraryVersion: "1")
         telemetry.trackEvaluation(reason: .match, errorCode: nil)
         XCTAssertTrue(try decodeMonitoring(telemetry.encodedMonitoringJSON()).libraryTraces[0].traces.isEmpty)
     }

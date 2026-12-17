@@ -488,6 +488,8 @@ extension Confidence {
 
         /**
         Set a custom base URL for resolving and applying flags.
+        SDK telemetry is also uploaded to `{resolveBaseUrl}/v1/telemetry:upload`, so a proxy must forward that path;
+        upload failures are only logged. Use `disableTelemetry()` if it cannot.
         Event tracking continues to use the endpoint selected by `withRegion`.
         */
         public func withResolveBaseUrl(resolveBaseUrl: String) -> Builder {
@@ -551,8 +553,7 @@ extension Confidence {
                 library: .confidence,
                 libraryVersion: "1.10.0", // x-release-please-version
                 debugLogger: debugLogger,
-                uploader: telemetryDisabled ? nil : RemoteTelemetryUploader(options: options, debugLogger: debugLogger),
-                disabled: telemetryDisabled)
+                uploader: telemetryDisabled ? nil : RemoteTelemetryUploader(options: options, debugLogger: debugLogger))
             let uploader = RemoteConfidenceClient(
                 options: options,
                 telemetry: telemetry,

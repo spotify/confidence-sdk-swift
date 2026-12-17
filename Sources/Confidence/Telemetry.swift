@@ -10,23 +10,21 @@ class Telemetry: @unchecked Sendable {
     private let lock = NSLock()
     private var pendingTraces: [(trace: TraceJSON, size: Int)] = []
     private var bufferedBytes = 0
+    // nil means telemetry is disabled: nothing is collected
     private let uploader: TelemetryUploader?
-    private let disabled: Bool
 
     init(
         sdkId: String,
         library: Library,
         libraryVersion: String,
         debugLogger: DebugLogger? = nil,
-        uploader: TelemetryUploader? = nil,
-        disabled: Bool = false
+        uploader: TelemetryUploader? = nil
     ) {
         self.sdkId = sdkId
         self._library = library
         self.libraryVersion = libraryVersion
         self.debugLogger = debugLogger
         self.uploader = uploader
-        self.disabled = disabled
     }
 
     enum Platform: Int {
@@ -139,7 +137,10 @@ class Telemetry: @unchecked Sendable {
         ))
     }
 
-    /// Uploads buffered traces, if any. Fire-and-forget: failures are dropped.
+    /// Uploads buffered traces, if any. Fire-and-forget and at-most-once: failures are dropped, and callers
+    /// (including `Confidence.stop()`) never wait for the upload. Called after each resolve and on every event
+    /// flush, so evaluation traces recorded after the last resolve wait for the next trigger and are lost if
+    /// the process is killed first.
     func flush() {
         guard let uploader else { return }
         let monitoring: MonitoringJSON? = lock.withLock {
@@ -157,19 +158,13 @@ class Telemetry: @unchecked Sendable {
     }
 
     private func append(_ trace: TraceJSON) {
-        guard !disabled else { return }
-        let size = ((try? JSONEncoder().encode(trace).count) ?? 0) + 1 // +1 for the array separator
+        guard uploader != nil else { return }
+        let size = trace.jsonSize + 1 // +1 for the array separator
         var toUpload: MonitoringJSON?
         lock.withLock {
-            if bufferedBytes + size > Self.maxBufferBytes {
-                if uploader != nil, !pendingTraces.isEmpty {
-                    // Flush before the trace that would cross the cap
-                    toUpload = snapshotAndClearLocked()
-                } else {
-                    while !pendingTraces.isEmpty && bufferedBytes + size > Self.maxBufferBytes {
-                        bufferedBytes -= pendingTraces.removeFirst().size
-                    }
-                }
+            // Flush before the trace that would cross the cap
+            if bufferedBytes + size > Self.maxBufferBytes, !pendingTraces.isEmpty {
+                toUpload = snapshotAndClearLocked()
             }
             pendingTraces.append((trace, size))
             bufferedBytes += size
@@ -257,4 +252,19 @@ struct TraceJSON: Encodable {
     let id: Int
     let requestTrace: RequestTrace?
     let evaluationTrace: EvaluationTrace?
+
+    /// Exact byte size of this trace's JSON encoding, without running an encoder on the caller's thread.
+    /// Key order varies between encodings but the length does not.
+    var jsonSize: Int {
+        var json = "{\"id\":\(id)"
+        if let requestTrace {
+            json += ",\"requestTrace\":{\"millisecondDuration\":\"\(requestTrace.millisecondDuration)\""
+            json += ",\"status\":\(requestTrace.status)}"
+        }
+        if let evaluationTrace {
+            json += ",\"evaluationTrace\":{\"reason\":\(evaluationTrace.reason)"
+            json += ",\"errorCode\":\(evaluationTrace.errorCode)}"
+        }
+        return json.utf8.count + 1
+    }
 }
