@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.1](https://github.com/spotify/confidence-sdk-swift/compare/1.10.0...1.10.1) (2026-12-17)
+
+
+### 🐛 Bug Fixes
+
+* upload telemetry to /v1/telemetry:upload instead of header ([#279](https://github.com/spotify/confidence-sdk-swift/issues/279)) ([39e3a3a](https://github.com/spotify/confidence-sdk-swift/commit/39e3a3a7265f70127b2f08f3e5227efeafcbe3ed))
+
 ## [1.10.0](https://github.com/spotify/confidence-sdk-swift/compare/1.9.0...1.10.0) (2026-12-09)
 
 
